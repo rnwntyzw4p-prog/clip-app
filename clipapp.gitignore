@@ -1,0 +1,84 @@
+from googleapiclient.discovery import build
+from config import *
+
+def find_viral_videos():
+    youtube = build("youtube", "v3", developerKey=YOUTUBE_API_KEY)
+
+    request = youtube.search().list(
+        part="snippet",
+        q=SEARCH_QUERY,
+        type="video",
+        maxResults=25,
+        order="viewCount"
+    )
+
+    response = request.execute()
+
+    viral = []
+    for item in response["items"]:
+        viral.append(item["id"]["videoId"])
+
+    return viral
+from scenedetect import VideoManager, SceneManager
+from scenedetect.detectors import ContentDetector
+
+def detect_highlights(video_path):
+    video_manager = VideoManager([video_path])
+    scene_manager = SceneManager()
+    scene_manager.add_detector(ContentDetector())
+
+    video_manager.start()
+    scene_manager.detect_scenes(frame_source=video_manager)
+
+    return scene_manager.get_scene_list()
+import subprocess
+
+def clip_video(input_file, start, duration, output):
+    cmd = [
+        "ffmpeg",
+        "-ss", str(start),
+        "-i", input_file,
+        "-t", str(duration),
+        "-c", "copy",
+        output
+    ]
+    subprocess.run(cmd)
+from googleapiclient.discovery import build
+
+def upload_video(file_path, title):
+    youtube = build("youtube", "v3")
+
+    request = youtube.videos().insert(
+        part="snippet,status",
+        body={
+            "snippet": {
+                "title": title,
+                "description": "Automated Gaming Clip"
+            },
+            "status": {"privacyStatus": "public"}
+        },
+        media_body=file_path
+    )
+
+    request.execute()
+from apscheduler.schedulers.blocking import BlockingScheduler
+from main import run_pipeline
+
+scheduler = BlockingScheduler()
+scheduler.add_job(run_pipeline, 'cron', hour=12, minute=0)
+
+scheduler.start()
+from video_finder import find_viral_videos
+
+def run_pipeline():
+    videos = find_viral_videos()
+
+    for vid in videos:
+        print("Process:", vid)
+        # download
+        # detect highlights
+        # clip
+        # upload
+
+if __name__ == "__main__":
+    run_pipeline()
